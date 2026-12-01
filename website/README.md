@@ -1,4 +1,4 @@
-# I'm ur Biny — Website
+# I'm ur Jimmy — Website
 
 Versi website Next.js terpisah dari aplikasi Flutter. Seluruh source Flutter dan folder `web/` yang sudah ada tetap tidak diubah; implementasi Next.js berada di folder `website/`.
 
