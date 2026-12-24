@@ -25,11 +25,13 @@ dependencies:
   hive_ce: ^2.0.0
   hive_ce_flutter: ^2.0.0
   crypto: ^3.0.0
-
-dev_dependencies:
-  flutter_test:
-    sdk: flutter
   flutter_lints: ^6.0.0
+  # WalletConnect / Reown Modal untuk koneksi ke MetaMask Mobile
+  reown_walletkit: ^1.0.0 
+  # Pustaka untuk utilitas EVM & SIWE
+  web3dart: ^2.7.3
+  http: ^1.2.0
+  web3auth_flutter: ^6.1.2
 
 flutter:
   uses-material-design: true

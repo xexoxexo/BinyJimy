@@ -31,6 +31,15 @@ import 'features/mixed_partial/presentation/mixed_partial_screen.dart';
 import 'features/mixed_too_many/presentation/mixed_too_many_screen.dart';
 import 'features/mixed_check/presentation/mixed_check_screen.dart';
 import 'features/feedback/presentation/feedback_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:web3auth_flutter/enums.dart';
+import 'package:web3auth_flutter/input.dart';
+import 'package:web3auth_flutter/output.dart';
+import 'package:web3auth_flutter/web3auth_flutter.dart';
+
+import 'package:http/http.dart';
+import 'package:web3dart/web3dart.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // ── Page transition tuning ──────────────────────────────────────────────
 // Smooth fade + directional slide. Direction is derived from the
@@ -99,108 +108,113 @@ final _routerProvider = Provider<GoRouter>((ref) {
         path: '/',
         pageBuilder: (context, state) => _appPage(const IdleScreen()),
       ),
-      // 02 - Welcome / Start Session
+    // 02 - Welcome / Start Session
+     GoRoute(
+        path: '/web3auth',
+        pageBuilder: (context, state) => _appPage(const Web3AuthScreen()),
+      ),
+     // 03 - Welcome / Start Session
       GoRoute(
         path: '/welcome',
         pageBuilder: (context, state) => _appPage(const WelcomeScreen()),
       ),
-      // 03 - Onboarding (1/4 → 4/4)
+      // 04 - Onboarding (1/4 → 4/4)
       GoRoute(
         path: '/onboarding',
         pageBuilder: (context, state) => _appPage(const OnboardingScreen()),
       ),
-      // 04 - Pilih Mode Sampah
+      // 05 - Pilih Mode Sampah
       GoRoute(
         path: '/mode-select',
         pageBuilder: (context, state) => _appPage(const ModeSelectScreen()),
       ),
-      // 05 - Pilih Kategori Awal
+      // 06 - Pilih Kategori Awal
       GoRoute(
         path: '/category-select',
         pageBuilder: (context, state) => _appPage(const CategorySelectScreen()),
       ),
-      // 06 - Camera Placement Guide
+      // 07 - Camera Placement Guide
       GoRoute(
         path: '/camera-guide',
         pageBuilder: (context, state) => _appPage(const CameraGuideScreen()),
       ),
-      // 06b - Countdown Before Scan
+      // 08b - Countdown Before Scan
       GoRoute(
         path: '/countdown',
         pageBuilder: (context, state) => _appPage(const CountdownScreen()),
       ),
-      // 07 - Scanning / AI Loading
+      // 08 - Scanning / AI Loading
       GoRoute(
         path: '/scanning',
         pageBuilder: (context, state) => _appPage(const ScanningScreen()),
       ),
-      // 08 - Result Detection
+      // 09 - Result Detection
       GoRoute(
         path: '/result',
         pageBuilder: (context, state) => _appPage(const ResultScreen()),
       ),
-      // 09 - Multi-Result (Mixed Waste)
+      // 10 - Multi-Result (Mixed Waste)
       GoRoute(
         path: '/multi-result',
         pageBuilder: (context, state) => _appPage(const MultiResultScreen()),
       ),
-      // 10 - Detail Item (Popup) — shown via DetailItemScreen.show() as
+      // 11 - Detail Item (Popup) — shown via DetailItemScreen.show() as
       // a transparent dialog overlay on top of result / multi-result screens.
-      // 11 - Unknown Detected
+      // 12 - Unknown Detected
       GoRoute(
         path: '/unknown-detected',
         pageBuilder: (context, state) =>
             _appPage(const UnknownDetectedScreen()),
       ),
-      // 12 - Analyzing (AI Agent)
+      // 13 - Analyzing (AI Agent)
       GoRoute(
         path: '/analyzing',
         pageBuilder: (context, state) => _appPage(const AnalyzingScreen()),
       ),
-      // 13 - Conclusion - Kategori Baru
+      // 14 - Conclusion - Kategori Baru
       GoRoute(
         path: '/conclusion-new',
         pageBuilder: (context, state) => _appPage(const ConclusionNewScreen()),
       ),
-      // 14 - Conclusion - Kategori Existing
+      // 15 - Conclusion - Kategori Existing
       GoRoute(
         path: '/conclusion-existing',
         pageBuilder: (context, state) =>
             _appPage(const ConclusionExistingScreen()),
       ),
-      // 15 - Dataset Saved
+      // 16 - Dataset Saved
       GoRoute(
         path: '/dataset-saved',
         pageBuilder: (context, state) => _appPage(const DatasetSavedScreen()),
       ),
-      // 16 - Continue / End Session
+      // 17 - Continue / End Session
       GoRoute(
         path: '/continue-session',
         pageBuilder: (context, state) =>
             _appPage(const ContinueSessionScreen()),
       ),
-      // 17 - Thank You
+      // 18 - Thank You
       GoRoute(
         path: '/thank-you',
         pageBuilder: (context, state) => _appPage(const ThankYouScreen()),
       ),
-      // 18 - Manual Correction
+      // 19 - Manual Correction
       GoRoute(
         path: '/manual-correction',
         pageBuilder: (context, state) =>
             _appPage(const ManualCorrectionScreen()),
       ),
-      // 19 - Out of Frame
+      // 20 - Out of Frame
       GoRoute(
         path: '/out-of-frame',
         pageBuilder: (context, state) => _appPage(const OutOfFrameScreen()),
       ),
-      // 20 - Too Large
+      // 21 - Too Large
       GoRoute(
         path: '/too-large',
         pageBuilder: (context, state) => _appPage(const TooLargeScreen()),
       ),
-      // 21 - Low Confidence
+      // 22 - Low Confidence
       GoRoute(
         path: '/low-confidence',
         pageBuilder: (context, state) => _appPage(const LowConfidenceScreen()),
