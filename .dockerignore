@@ -1,0 +1,13 @@
+.git
+.github
+.dart_tool
+.pub-cache
+.build
+build
+.env
+.env.*
+Dockerfile
+Jenkinsfile
+*.md
+*.yaml
+*.yml

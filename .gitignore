@@ -28,10 +28,17 @@ migrate_working_dir/
 **/ios/Flutter/.last_build_id
 .dart_tool/
 .flutter-plugins-dependencies
+CI_CD_SETUP.md
+ENTERPRISE_COMPLIANCE_AUDIT.md
+ENTERPRISE_DEVSECOPS.md
+SYNTAX_DOCUMENTATION.md
+IMPLEMENTATION_SUMMARY.md
+BACKUP_DR_GUIDE.md
 .pub-cache/
 .pub/
 /build/
 /coverage/
+ml.md
 
 # Symbolication related
 app.*.symbols

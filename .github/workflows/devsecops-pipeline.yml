@@ -1,0 +1,248 @@
+name: Biny DevSecOps Pipeline
+
+on:
+  push:
+    branches: [ "capstoneproject", "main" ]
+    tags:
+      - 'v*.*.*'
+  pull_request:
+    branches: [ "capstoneproject", "main" ]
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  secops-scan:
+    name: 01. Pemindaian Keamanan & SecOps
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - name: Ambil Kode Sumber (Checkout)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Jalankan Pemindaian Kebocoran Rahasia (Gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+
+      - name: Jalankan Pemindaian Kerentanan Repo (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+          severity: 'CRITICAL,HIGH'
+
+      - name: Unggah Hasil Pemindaian ke GitHub Security Tab
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: 'trivy-results.sarif'
+
+  build-and-test:
+    name: 02. Build dan Uji Aplikasi Flutter
+    needs: secops-scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 30
+
+    steps:
+      - name: Ambil Kode Sumber (Checkout)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Konfigurasi Java JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Konfigurasi Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Buat file .env kosong (Keamanan)
+        run: ': > .env'
+
+      - name: Unduh Dependensi Flutter
+        run: flutter pub get
+
+      - name: Analisis Kode Sumber (Linter)
+        run: flutter analyze
+
+      - name: Jalankan Unit Test dengan Coverage
+        run: |
+          if find test -type f -name '*_test.dart' -print -quit 2>/dev/null | grep -q .; then
+            flutter test --coverage
+            echo "COVERAGE_GENERATED=true" >> $GITHUB_ENV
+          else
+            echo "::notice::Tidak ada file test Dart; melewati flutter test."
+            echo "COVERAGE_GENERATED=false" >> $GITHUB_ENV
+          fi
+
+      - name: Upload Code Coverage
+        if: env.COVERAGE_GENERATED == 'true'
+        uses: codecov/codecov-action@v4
+        with:
+          file: coverage/lcov.info
+          fail_ci_if_error: false
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+      - name: Build APK Android (Release)
+        run: flutter build apk --release
+
+      - name: Unggah Artefak APK Android
+        uses: actions/upload-artifact@v4
+        with:
+          name: biny-app-release-v${{ github.run_number }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  website-build:
+    name: 03. Build Website Next.js
+    needs: secops-scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Ambil Kode Sumber (Checkout)
+        uses: actions/checkout@v4
+
+      - name: Konfigurasi Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: 'website/jimmy/package-lock.json'
+
+      - name: Unduh Dependensi Website
+        working-directory: ./website/jimmy
+        run: npm ci
+
+      - name: Buat file .env.local aman (Keamanan)
+        working-directory: ./website/jimmy
+        run: |
+          echo "NEXT_PUBLIC_DYNAMIC_ENVIRONMENT_ID=test" > .env.local
+          echo "GEMINI_API_KEY=" >> .env.local
+
+      - name: Jalankan Lint Website
+        working-directory: ./website/jimmy
+        run: npm run lint
+
+      - name: Analisis Keamanan Kode (CodeQL)
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript, typescript
+
+      - name: Build Website Next.js
+        working-directory: ./website/jimmy
+        run: npm run build
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+
+      - name: Unggah Artefak Website
+        uses: actions/upload-artifact@v4
+        with:
+          name: website-jimmy-build-${{ github.run_number }}
+          path: website/jimmy/.next/
+          if-no-files-found: error
+          retention-days: 7
+
+  docker-build-push:
+    name: 04. Build Docker & Pemindaian Kerentanan
+    needs: [build-and-test, website-build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Ambil Kode Sumber (Checkout)
+        uses: actions/checkout@v4
+
+      - name: Konfigurasi Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login ke GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Ekstrak Metadata Docker (Tag & Label)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+
+      - name: Build dan Push Image Docker
+        id: build-push
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          secrets: |
+            "GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}"
+
+      - name: Generate SBOM (Software Bill of Materials)
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ steps.meta.outputs.tags }}
+          format: spdx-json
+          output-file: sbom-spdx.json
+
+      - name: Upload SBOM Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ github.run_number }}
+          path: sbom-spdx.json
+          retention-days: 90
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v3.4.0
+
+      - name: Sign Docker Image with Cosign
+        env:
+          COSIGN_EXPERIMENTAL: 1
+        run: |
+          cosign sign --yes ${{ steps.meta.outputs.tags }}
+
+      - name: Pemindaian Kerentanan Image Docker (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: '${{ steps.meta.outputs.tags }}'
+          format: 'sarif'
+          output: 'trivy-image-results.sarif'
+          severity: 'CRITICAL,HIGH,MEDIUM'
+
+      - name: Upload Trivy Image Results
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: 'trivy-image-results.sarif'
+
+      - name: CIS Docker Benchmark Scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: '${{ steps.meta.outputs.tags }}'
+          scan-type: 'config'
+          format: 'table'
+          exit-code: '0'

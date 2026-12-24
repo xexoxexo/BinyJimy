@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jenkins-config
+  namespace: jenkins
+data:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: biny-app
+  JAVA_OPTS: "-Xmx2048m -Xms512m"
+  JENKINS_OPTS: "--logfile=/var/log/jenkins/jenkins.log"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jenkins-scripts
+  namespace: jenkins
+data:
+  init-scripts.groovy: |
+    import jenkins.model.Jenkins
+    import hudson.security.HudsonPrivateSecurityRealm
+    import hudson.security.FullControlOnceLoggedInAuthorizationStrategy
+    
+    def instance = Jenkins.getInstance()
+    def realm = new HudsonPrivateSecurityRealm(false)
+    instance.setSecurityRealm(realm)
+    instance.setAuthorizationStrategy(new FullControlOnceLoggedInAuthorizationStrategy())
+    instance.save()
