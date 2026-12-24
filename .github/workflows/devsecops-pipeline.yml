@@ -1,4 +1,4 @@
-name: Biny DevSecOps Pipeline
+name: BinyJimmy DevSecOps Pipeline
 
 on:
   push:
